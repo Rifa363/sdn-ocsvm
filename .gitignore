@@ -1,14 +1,24 @@
 # Virtualenv (wajib Python 3.9-3.12; lihat Makefile -> PYTHON)
 .venv/
 
-# Dataset & model penelitian: jangan ikut ter-version seluruhnya,
-# kecuali skrip pembangkit dan file penanda.
+# Dataset & model penelitian: versi utama ikut di-version agar hasil dapat
+# direproduksi dan terbackup (total < 5 MB). Salinan cadangan dikecualikan -
+# riwayatnya sudah tercatat di git dan snapshot tarball di direktori home.
 data/*
 !data/.gitkeep
+!data/sdn_flow_dataset.csv
+!data/attack_windows.csv
+data/*.bak*
+data/backup-*.csv
 models/*
 !models/.gitkeep
+!models/ocsvm_sdn_model.pkl
+!models/scaler.pkl
+!models/meta.json
 reports/*
 !reports/.gitkeep
+!reports/*.csv
+!reports/*.png
 
 # Artefak Python
 __pycache__/

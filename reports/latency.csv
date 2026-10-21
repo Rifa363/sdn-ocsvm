@@ -1,0 +1,7 @@
+session_id,scenario,latency_s,terdeteksi
+test-icmp-01,icmp_flood,49.978466749191284,True
+test-scan-01,port_scan,9.802569150924683,True
+test-syn-01,syn_flood,,False
+test-mixed-01,icmp_flood,24.711441040039062,True
+test-mixed-01,syn_flood,4.10808801651001,True
+test-mixed-01,port_scan,,False

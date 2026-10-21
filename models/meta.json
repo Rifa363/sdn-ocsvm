@@ -1,0 +1,23 @@
+{
+  "trained_at": "2026-10-21T03:33:45.870010+00:00",
+  "kernel": "rbf",
+  "nu": 0.01,
+  "gamma": 0.1,
+  "features": [
+    "duration_sec",
+    "packet_count",
+    "byte_count",
+    "src_port",
+    "dst_port"
+  ],
+  "n_train": 8000,
+  "n_val": 822,
+  "positive_class": "anomaly",
+  "selection": "max accuracy, tie-break min FPR",
+  "versions": {
+    "python": "3.12.15",
+    "scikit-learn": "1.4.2",
+    "numpy": "1.26.4",
+    "pandas": "2.1.4"
+  }
+}
