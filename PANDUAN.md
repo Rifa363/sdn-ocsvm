@@ -370,6 +370,56 @@ Dari `config/config.yaml → evaluation.acceptance`:
 
 `make evaluate` mencetak `[LULUS]` / `[GAGAL]` untuk tiap kriteria.
 
+### Hasil pengukuran terakhir (21 Okt 2026, sesi nyata di testbed)
+
+Model terpilih `nu=0.01`, `gamma=0.1` (dari 12 kombinasi grid; detail di
+`reports/grid_search.csv`). Data latih 8.000 sampel diambil acak (seed 42)
+dari pool 20.060 baris normal: `train-01` (16.044 baris, transfer kecil
+1 KB–1 MB) **plus `train-02` (4.016 baris, transfer besar 2 × 800 Mbps dengan
+counter hingga 642 ribu paket)**. Validasi `val-01` 822 baris (796 normal,
+26 anomali).
+
+| Skenario | n | tp | fp | fn | akurasi | precision | recall | FPR |
+|---|---|---|---|---|---|---|---|---|
+| normal | 1456 | 0 | 68 | 0 | 0.9533 | – | – | 0.0467 |
+| icmp_flood | 885 | 10 | 30 | 0 | 0.9661 | 0.250 | 1.000 | 0.0343 |
+| syn_flood | 208 | 0 | 0 | 0 | 1.0000 | – | – | 0.0000 |
+| port_scan | 624 | 8 | 4 | 1 | 0.9920 | 0.667 | 0.889 | 0.0065 |
+| mixed | 724 | 72 | 1 | 32 | 0.9544 | 0.986 | 0.692 | 0.0016 |
+
+Status kriteria:
+
+- **[LULUS] AC-4 akurasi Mixed = 0.9544** (≥ 0.95)
+- **[LULUS] AC-4 FPR maksimum = 4.67%** (≤ 6%), terjadi pada sesi `normal`
+- **[GAGAL] AC-5 latensi maksimum = 50.0 s** (≤ 15 s) — lihat catatan bawah
+
+Latensi per jendela (`reports/latency.csv`): icmp tunggal 50.0 s, mixed icmp
+24.7 s, mixed syn 4.1 s, scan tunggal 9.8 s; jendela `syn_flood` pada
+`test-syn-01` dan `port_scan` pada `test-mixed-01` tidak terdeteksi.
+
+**Mengapa latensi 50 s tidak bisa diturunkan tanpa mengorbankan FPR.** OC-SVM
+baru menandai flow ICMP sebagai anomali setelah counternya melewati ±2,9 juta
+paket — kurang lebih 50 detik flood pada testbed ini. Menurunkan ambang itu
+berarti memperbesar FPR; ini batas yang wajar untuk deteksi berbasis
+statistik trafik dan layak dikutip apa adanya di Bab IV.
+
+**Batasan testbed: `test-syn-01` tidak punya baris anomaly.** SYN flood
+`--rand-source` membuat ribuan flow baru sehingga REST ONOS lumpuh ±107 detik
+saat badai berlangsung; flow-nya kedaluwarsa (`flowTimeout=10`) jauh sebelum
+counter sempat terbaca. Jendela `syn_flood` pada sesi campuran tetap
+terkumpul karena di situ SYN dibatasi 2000 paket, bukan `--flood` tak
+berujung.
+
+### Parameter yang ditentukan dari pengukuran (jangan dikembalikan sembarangan)
+
+| Parameter | Nilai | Alasan pengukuran |
+|---|---|---|
+| `labeling.grace_s` | **30** (awalnya 10) | Counter flow ONOS terbaca terlambat hingga ±25 s saat burst; terukur +18,7 s pada `test-mixed-01`, sehingga flow serangan ber-counter kecil salah berlabel `normal`. Syarat `label_flow` (harus melibatkan penyerang/luar LAN) membuat trafik normal h1/h2 tidak tersentuh perubahan ini. |
+| `onos.timeout_s` | **20** (awalnya 5) | Saat badai SYN, REST ONOS butuh >5 s per permintaan; collector dan `detect` sempat buta 140 detik dan kehilangan satu sesi penuh. |
+
+Perubahan kedua parameter ini wajib disertai **relabel offline** dataset dan
+`make evaluate` ulang, karena keduanya mengubah angka Bab IV.
+
 ### Konvensi confusion matrix
 
 `config/config.yaml → evaluation.positive_class` menentukan konvensi:

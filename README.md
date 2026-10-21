@@ -149,5 +149,7 @@ dari `reports/grid_search.csv` dan `reports/results.csv` hasil sesi nyata di tes
 - Statistik flow ONOS kumulatif; `ml_onos.py` dan kolektor hanya memproses flow yang jumlah paketnya berubah sejak polling sebelumnya (`FlowDeduper`).
 - `flowTimeout` ONOS (bawaan 10 detik, ubah lewat `FLOW_TIMEOUT=... make onos-setup`) memengaruhi nilai `duration_sec` dan jumlah flow yang terlihat.
 - Satu paket serangan `--rand-source` membuat banyak flow baru; pantau memori ONOS (`JAVA_OPTS=-Xms1g -Xmx3g`).
+- Data latih harus memuat transfer **besar** (lihat sesi `train-02`: 2 klien × 800 Mbps, counter hingga ratusan ribu paket). Tanpanya OC-SVM menganggap flow iperf raksasa itu anomali — FPR sesi port_scan sempat 9,1% sebelum `train-02` dikumpulkan.
+- `labeling.grace_s` di config = **30 detik** (bukan 10): counter flow ONOS terbaca terlambat hingga ±25 s saat burst, sehingga grace yang terlalu sempit membuat flow serangan salah berlabel `normal`. Alasan pengukuran lengkap di PANDUAN §5.
 - Ekspor dari Loki via API dibatasi 5.000 entri per kueri; kolektor menulis CSV langsung sehingga tidak bergantung pada ekspor.
 - Kredensial `onos/rocks` hanya untuk lab terisolasi. Override lewat `ONOS_USER`/`ONOS_PASSWORD`.
