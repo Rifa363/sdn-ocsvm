@@ -372,30 +372,38 @@ Dari `config/config.yaml → evaluation.acceptance`:
 
 ### Hasil pengukuran terakhir (21 Okt 2026, sesi nyata di testbed)
 
-Model terpilih `nu=0.01`, `gamma=0.1` (dari 12 kombinasi grid; detail di
+Model terpilih `nu=0.01`, `gamma=1` (dari 12 kombinasi grid; detail di
 `reports/grid_search.csv`). Data latih 8.000 sampel diambil acak (seed 42)
 dari pool 20.060 baris normal: `train-01` (16.044 baris, transfer kecil
 1 KB–1 MB) **plus `train-02` (4.016 baris, transfer besar 2 × 800 Mbps dengan
-counter hingga 642 ribu paket)**. Validasi `val-01` 822 baris (796 normal,
-26 anomali).
+counter hingga 642 ribu paket)**. Data validasi `val-01` (822) **+ `val-02`
+(630, sesi campuran kedua)** = 1452 baris (1355 normal, 97 anomali).
 
 | Skenario | n | tp | fp | fn | akurasi | precision | recall | FPR |
 |---|---|---|---|---|---|---|---|---|
-| normal | 1456 | 0 | 68 | 0 | 0.9533 | – | – | 0.0467 |
-| icmp_flood | 885 | 10 | 30 | 0 | 0.9661 | 0.250 | 1.000 | 0.0343 |
+| normal | 1456 | 0 | 72 | 0 | 0.9505 | – | – | 0.0495 |
+| icmp_flood | 885 | 10 | 31 | 0 | 0.9650 | 0.244 | 1.000 | 0.0354 |
 | syn_flood | 208 | 0 | 0 | 0 | 1.0000 | – | – | 0.0000 |
-| port_scan | 624 | 8 | 4 | 1 | 0.9920 | 0.667 | 0.889 | 0.0065 |
-| mixed | 724 | 72 | 1 | 32 | 0.9544 | 0.986 | 0.692 | 0.0016 |
+| port_scan | 624 | 9 | 4 | 0 | 0.9936 | 0.692 | 1.000 | 0.0065 |
+| mixed | 724 | 104 | 2 | 0 | 0.9972 | 0.981 | 1.000 | 0.0032 |
 
 Status kriteria:
 
-- **[LULUS] AC-4 akurasi Mixed = 0.9544** (≥ 0.95)
-- **[LULUS] AC-4 FPR maksimum = 4.67%** (≤ 6%), terjadi pada sesi `normal`
+- **[LULUS] AC-4 akurasi Mixed = 0.9972** (≥ 0.95)
+- **[LULUS] AC-4 FPR maksimum = 4.95%** (≤ 6%), terjadi pada sesi `normal`
 - **[GAGAL] AC-5 latensi maksimum = 50.0 s** (≤ 15 s) — lihat catatan bawah
 
 Latensi per jendela (`reports/latency.csv`): icmp tunggal 50.0 s, mixed icmp
-24.7 s, mixed syn 4.1 s, scan tunggal 9.8 s; jendela `syn_flood` pada
-`test-syn-01` dan `port_scan` pada `test-mixed-01` tidak terdeteksi.
+24.7 s, scan tunggal 9.8 s, mixed scan 8.1 s, mixed syn 4.1 s; jendela
+`syn_flood` pada `test-syn-01` tidak terdeteksi karena sesi itu tidak punya
+baris anomaly sama sekali (lihat catatan batasan di bawah).
+
+**Penting untuk narasi Bab IV:** dengan `val-01` saja (822 baris, 26 anomali)
+grid memilih `gamma=0.1` dan akurasi Mixed hanya 0.9544 dengan 32 FN. Setelah
+`val-02` menambah representasi ketiga serangan, grid memilih `gamma=1` → seluruh
+104 baris anomali campuran terdeteksi (FN = 0). Keputusan hiperparameter yang
+bergantung pada data validasi yang terlalu sempit adalah risiko nyata yang
+layak didiskusikan.
 
 **Mengapa latensi 50 s tidak bisa diturunkan tanpa mengorbankan FPR.** OC-SVM
 baru menandai flow ICMP sebagai anomali setelah counternya melewati ±2,9 juta
@@ -669,6 +677,20 @@ make sudo-trust     # satu kali
 ```bash
 make topo           # di terminal lain, biarkan CLI terbuka
 ```
+
+> **Waspada: topologi bisa bubar sendiri tanpa pesan error.** CLI Mininet
+> membaca stdin. Bila stdin-nya proses berbatas waktu (mis.
+> `sleep 7200 | sudo python3 sdn/topo_sdn.py`), saat proses itu habis CLI
+> menerima EOF lalu membongkar seluruh host/switch di tengah sesi. Gejalanya
+> khas: skrip serangan langsung "selesai" dalam 0,1 detik, `collect_dataset`
+> menulis **0 baris**, dan ketiga jendela serangan tercatat berdurasi 0,1 detik.
+>
+> Untuk menjalankan topologi non-interaktif, pakai penyangga stdin yang tidak
+> pernah berakhir dan jalankan pemeriksaan prasyarat **tanpa di-pipe**:
+> ```bash
+> tail -f /dev/null | sudo python3 sdn/topo_sdn.py     # tak pernah EOF
+> ./tools/collect_all.sh check || exit 1               # jangan: check | tail
+> ```
 
 ### `[XX] skrip trafik lain masih berjalan`
 
