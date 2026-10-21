@@ -49,6 +49,7 @@
     {
       "id": 2,
       "title": "Port tujuan dengan koneksi terbanyak (indikasi Port Scanning)",
+      "description": "Menghitung log flow yang masuk dalam 15 menit terakhir, dikelompokkan per dst_port. Karena detect (FlowDeduper) hanya mengirim flow pada saat counternya berubah, flow port scan 1-paket terkirim tepat sekali - jendela yang panjang membuatnya tetap terlihat setelah scan selesai. Panel ini kosong bila tidak ada entri sama sekali dalam 15 menit, atau bila flow scan kedaluwarsa sebelum terbaca (naikkan FLOW_TIMEOUT).",
       "type": "table",
       "datasource": {
         "type": "loki",
@@ -67,7 +68,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "topk(10, sum by (dst_port) (count_over_time({job=\"sdn_ocsvm\"} | json | __error__=\"\" [1m])))",
+          "expr": "topk(10, sum by (dst_port) (count_over_time({job=\"sdn_ocsvm\"} | json | __error__=\"\" [15m])))",
           "legendFormat": "",
           "queryType": "instant",
           "format": "table"

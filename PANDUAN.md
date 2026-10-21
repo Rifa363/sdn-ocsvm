@@ -463,7 +463,8 @@ SESSION_ID=demo ./traffic/gen_icmp_flood.sh 30
 Amati panel **"Status klasifikasi OC-SVM (NORMAL / ANOMALY)"** di
 `http://localhost:3000` (folder **SDN OC-SVM**).
 
-Kalau panel kosong: cek `make logs` dan pastikan `make detect` masih berjalan.
+Kalau panel kosong: cek `make logs` dan pastikan `make detect` masih berjalan —
+lalu baca catatan jendela waktu panel di 6.1 sebelum menyimpulkan deteksi gagal.
 
 ### 6.1 Mencoba / mengganti skenario serangan (langkah demi langkah)
 
@@ -510,6 +511,30 @@ port**, jadi tiap flow yang dibuatnya hanya bernilai 1 paket. Panel
 berjalan, mistar waktu itu akan menampilkan puluhan port berbeda (mis. 1, 17,
 27, 29, 37, 41) yang tidak muncul pada lalu lintas normal. Agar terlihat,
 `FLOW_TIMEOUT` harus dinaikkan — lihat jebakan nomor 1 di bawah.
+
+**Kenapa panel itu bisa kosong padahal deteksi jalan** (diuji 21 Okt 2026:
+scan 200 port → `detect` menangkap **43 flow ANOMALY**, tetapi panel dengan
+jendela lama `[1m]` tetap KOSONG). Dua sebab menumpuk:
+
+1. **`detect` mengirim tiap flow hanya sekali.** `FlowDeduper` mendorong flow
+   hanya saat counternya berubah; flow port scan 1-paket tak pernah berubah
+   lagi setelah terbaca pertama kali, jadi ia terkirim tepat satu kali.
+2. **Panel memakai jendela waktu berjalan.** Bawaan lama `[1m]` menghapus jejak
+   data 60 detik setelah terkirim. Sejak 21 Okt 2026 jendelanya
+   **`[15m]`** (diubah di `grafana/provisioning/dashboards/sdn-ocsvm.json`,
+   lalu `POST /api/admin/provisioning/dashboards/reload`), sehingga jejak scan
+   bertahan 15 menit.
+
+Bila panel masih kosong, uji query-nya langsung ke Loki **sebelum** menyimpulkan
+deteksi gagal:
+
+```bash
+curl -sG localhost:3100/loki/api/v1/query \
+  --data-urlencode 'query=topk(10, sum by (dst_port) (count_over_time({job="sdn_ocsvm"} | json | __error__="" [15m])))'
+```
+
+Kalau query ini pun kosong, berarti memang **tidak ada flow scan yang terbaca
+ONOS** → naikkan `FLOW_TIMEOUT` (jebakan nomor 1).
 
 **Langkah 4 — pantau tiga sekaligus**
 
@@ -731,6 +756,22 @@ curl -s -u admin:admin localhost:3000/api/datasources | jq '.[].name'
 make detect                # pastikan masih berjalan dan tanpa error push
 ```
 
+Bila seluruh pemeriksaan di atas `[OK]`, kemungkinan besar bukan pipeline yang
+rusak melainkan **jendela waktu panel**. Tiap panel hanya menghitung log dalam
+rentangnya sendiri:
+
+| Panel | Jendela | Perilaku |
+|---|---|---|
+| Port tujuan (indikasi Port Scanning) | `[15m]` | jejak scan bertahan 15 menit (dulu `[1m]`, sering dikira "data hilang") |
+| Status klasifikasi NORMAL/ANOMALY | `[10s]` | panel *live*: sengaja kosong begitu trafik berhenti |
+| Flow per detik | `[10s]` | panel *live* |
+| Distribusi byte_count | `[30s]` | panel *live* |
+
+Uji langsung ke Loki dengan rentang yang sama sebelum menyimpulkan deteksi
+gagal — langkah dan penjelasannya di "Catatan Port Scan" (bagian 6.1).
+Perubahan pada `grafana/provisioning/dashboards/*.json` baru berlaku setelah
+`curl -X POST -u admin:admin localhost:3000/api/admin/provisioning/dashboards/reload`
+
 ### ONOS memori membengkak saat `--rand-source`
 
 Satu paket spoofed membuat banyak flow baru. Pantau
@@ -740,7 +781,7 @@ Satu paket spoofed membuat banyak flow baru. Pantau
 
 ## 8. Checklist akhir sebelum sidang
 
-- [ ] `pytest` → **7 passed** (`make test`)
+- [ ] `pytest` → **8 passed** (`make test`)
 - [ ] `make status` → **seluruh pemeriksaan [OK]** (syarat dashboard ONOS & Grafana menampilkan data)
 - [ ] `make topo-test` → **SELURUH PEMERIKSAAN LULUS** (ping putaran-2 0%, host 4/4, link ≥1, AC-2 port terisi)
 - [ ] `make collect-check` → semua `[OK]`
