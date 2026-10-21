@@ -1,0 +1,26 @@
+# Virtualenv (wajib Python 3.9-3.12; lihat Makefile -> PYTHON)
+.venv/
+
+# Dataset & model penelitian: jangan ikut ter-version seluruhnya,
+# kecuali skrip pembangkit dan file penanda.
+data/*
+!data/.gitkeep
+models/*
+!models/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Artefak Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Distro ONOS/Karaf (unduhan resmi, bukan kode penelitian). Runtime-nya juga
+# masuk sini: direktori data Karaf bisa mencapai GB dan berubah tiap kali
+# onos-service dijalankan. Versi yang dipakai tercatat di onos/VERSION
+# (2.7.0 -> https://archive.apache.org/dist/onos/2.7.0/onos-2.7.0.tar.gz).
+onos/*
+!onos/VERSION
+
+# Artefak lokal
+*.log

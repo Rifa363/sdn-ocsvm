@@ -1,0 +1,62 @@
+# Konfigurasi terpusat. Semua path relatif terhadap akar repositori.
+# Variabel lingkungan yang menimpa: ONOS_URL, ONOS_USER, ONOS_PASSWORD,
+# ALLOY_URL, POLL_INTERVAL
+onos:
+  url: http://localhost:8181/onos/v1/flows
+  user: onos
+  password: rocks          # hanya untuk lab terisolasi
+  timeout_s: 20            # 5 s membuat collector/detect putus saat SYN flood
+                           # membanjiri flow table ONOS (REST sempat timeout 140 s)
+
+siem:
+  alloy_url: http://localhost:9999/loki/api/v1/push
+  job: sdn_ocsvm
+  timeout_s: 3
+
+polling:
+  interval_s: 5
+  max_backoff_s: 30
+
+features: [duration_sec, packet_count, byte_count, src_port, dst_port]
+
+paths:
+  dataset: data/sdn_flow_dataset.csv
+  windows: data/attack_windows.csv
+  model: models/ocsvm_sdn_model.pkl
+  scaler: models/scaler.pkl
+  meta: models/meta.json
+  reports: reports
+
+topology:
+  attacker_ip: 10.0.0.4
+  target_ip: 10.0.0.3
+  lan_prefix: "10.0.0."
+
+labeling:
+  grace_s: 30              # toleransi setelah akhir jendela. Counter flow ONOS
+                           # tidak terbaca seketika: saat burst, REST sempat jalan
+                           # 20-25 detik lebih lambat dari jadwal polling, sehingga
+                           # flow serangan ber-counter kecil baru muncul di hasil
+                           # polling jauh setelah jendela ditutup (terukur +18,7 s
+                           # pada sesi test-mixed-01). Grace 10 s membuat flow
+                           # serangan itu salah berlabel 'normal'; 30 s = 3x
+                           # interval polling menutupinya tanpa menyentuh trafik
+                           # normal h1/h2 (syarat label_flow: harus melibatkan
+                           # penyerang atau alamat di luar LAN).
+
+training:
+  kernel: rbf
+  nu: [0.01, 0.05, 0.1, 0.2]
+  gamma: [0.01, 0.1, 1]
+  max_train_samples: 8000
+  seed: 42
+  train_prefix: train      # session_id berawalan ini -> data latih (hanya label normal)
+  val_prefix: val          # session_id berawalan ini -> data validasi (campuran)
+
+evaluation:
+  test_prefix: test
+  positive_class: anomaly  # anomaly (konvensi keamanan) | normal (Sub-bab 2.7.1 skripsi)
+  acceptance:
+    mixed_accuracy_min: 0.95
+    fpr_max: 0.06
+    latency_max_s: 15

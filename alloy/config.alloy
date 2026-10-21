@@ -1,0 +1,34 @@
+// Penerima Loki Push API dari ml_onos.py -> relabel -> Loki (Kode Program 4.3)
+loki.source.api "onos_listener" {
+  http {
+    listen_address = "0.0.0.0"
+    listen_port    = 9999
+  }
+  use_incoming_timestamp = true
+  forward_to = [loki.process.relabel.receiver]
+}
+
+loki.process "relabel" {
+  forward_to = [loki.write.default.receiver]
+
+  // Ambil field berkardinalitas rendah dari isi baris log JSON
+  stage.json {
+    expressions = {
+      device_id = "device_id",
+      status    = "status",
+    }
+  }
+
+  stage.labels {
+    values = {
+      device_id = "",
+      status    = "",
+    }
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://localhost:3100/loki/api/v1/push"
+  }
+}
